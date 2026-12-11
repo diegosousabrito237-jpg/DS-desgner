@@ -39,7 +39,20 @@
   const callback = new URL('./', location.href);
   const inRecovery = !admin && new URLSearchParams(location.search).get('recuperar') === '1';
   const launchError = new URLSearchParams(location.search).get('error_code');
-  let recovery = inRecovery, adminCheck = 0, redirects = false;
+  const openedAfterSignup = !admin && new URLSearchParams(location.search).get('cadastro') === '1';
+  const manage = !admin && new URLSearchParams(location.search).get('gerenciar') === '1';
+  let recovery = inRecovery, adminCheck = 0, redirects = false, signingUp = false;
+  let handlingConfirmation = openedAfterSignup, portalPending = false;
+  async function enterPortal(session, force = false) {
+    if (admin || !session || recovery || handlingConfirmation || signingUp || portalPending) return;
+    portalPending = true;
+    try {
+      const ok = await window.XR_PORTAL.set(session.access_token);
+      if (!ok) tell('Não foi possível liberar o portfólio. Confira seu e-mail e tente novamente.', true);
+      else if (!manage || force) location.replace('/');
+    } catch { tell('Sem conexão com o portfólio. Tente novamente.', true); }
+    finally { portalPending = false; }
+  }
   function setMode(next) {
     mode = next;
     const pass = $('access').elements.password;
@@ -127,9 +140,21 @@
       return;
     }
     if (mode === 'signup') {
-      const {data: result,error} = await client.auth.signUp({email,password,options:{emailRedirectTo:callback.href}});
-      if (error) report(error,'Não foi possível concluir o cadastro.');
-      else if (!result.session) tell('Se o cadastro foi aceito, você receberá um link no e-mail. Se já tem uma conta, use Entrar.');
+      signingUp = true;
+      try {
+        const target = new URL(callback);
+        target.searchParams.set('cadastro','1');
+        const {data: result,error} = await client.auth.signUp({email,password,options:{emailRedirectTo:target.href}});
+        if (error) report(error,'Não foi possível concluir o cadastro.');
+        else if (result.session) {
+          await client.auth.signOut({scope:'local'});
+          setMode('login');
+          tell('Conta criada. Entre agora com o e-mail e a senha cadastrados.');
+        } else {
+          setMode('login');
+          tell('Confira o e-mail de confirmação. Depois, entre com o e-mail e a senha cadastrados.');
+        }
+      } finally { signingUp = false; }
       return;
     }
     const target = new URL(callback);
@@ -150,6 +175,10 @@
     tell('Senha atualizada.');
   });
   $('signout').addEventListener('click', async () => {
+    if (!admin) {
+      try { if (!await window.XR_PORTAL.clear()) throw Error(); }
+      catch { tell('Não foi possível encerrar o acesso ao site. Tente sair novamente.', true); return; }
+    }
     const {error} = await client.auth.signOut({scope:'local'});
     if (error) { report(error,'Não foi possível sair. Tente novamente.'); return; }
     if (!admin) setMode('login');
@@ -157,6 +186,10 @@
   });
   if (!admin) {
     bindModes();
+    $('continue').addEventListener('click', async () => {
+      const {data:{session}} = await client.auth.getSession();
+      await enterPortal(session, true);
+    });
     $('google').hidden = config.googleEnabled !== true;
     $('google').addEventListener('click', async () => {
       redirects = true;
@@ -169,7 +202,24 @@
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') recovery = true;
     if (['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','PASSWORD_RECOVERY','TOKEN_REFRESHED'].includes(event)) {
-      setTimeout(() => { void show(session); }, 0);
+      setTimeout(async () => {
+        if (!admin && handlingConfirmation) {
+          if (event !== 'INITIAL_SESSION') return;
+          if (session) {
+            const result = await client.auth.signOut({scope:'local'});
+            if (result.error) { tell('Não foi possível terminar a confirmação. Reabra a página de acesso.', true); return; }
+          }
+          handlingConfirmation = false;
+          history.replaceState({}, '', callback.pathname);
+          showCustomer(null);
+          setMode('login');
+          tell(session ? 'E-mail confirmado. Agora entre com o e-mail e a senha cadastrados.' : 'Entre com seu e-mail e senha. Se o link expirou, peça um novo cadastro.', !session);
+          return;
+        }
+        if (!admin && signingUp && session) return;
+        await show(session);
+        if (!admin && session && !recovery) await enterPortal(session);
+      }, 0);
     }
   });
   if (admin) window.addEventListener('pageshow', event => {

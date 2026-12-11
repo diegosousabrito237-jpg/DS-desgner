@@ -1,0 +1,23 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080a14"><meta name="robots" content="noindex,nofollow"><title>Área do cliente | XR Design Studio</title><link rel="stylesheet" href="../assets/acesso.css"><script defer src="../assets/supabase.js"></script><script defer src="../assets/config.js"></script><script defer src="../assets/acesso.js"></script></head>
+<body data-page="client"><main><a class="brand" href="../index.html"><img src="../img/logoxr.png" alt=""> XR Design Studio</a>
+<section class="card"><span class="eyebrow">Área do cliente</span><h1>Sua conta XR</h1>
+<div id="guest">
+<p class="muted">Entre ou crie sua conta no estúdio.</p>
+<div class="tabs" role="group" aria-label="Escolha o tipo de acesso">
+<button type="button" data-mode="login" aria-pressed="true">Entrar</button><button type="button" data-mode="signup" aria-pressed="false">Criar conta</button>
+</div>
+<form id="access">
+<label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+<label id="password-label">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+<button type="submit" class="primary" id="submit">Entrar</button>
+</form>
+<button class="link-button secondary" type="button" id="change-mode">Esqueci minha senha</button>
+<button type="button" class="secondary" id="google" hidden>Continuar com Google</button>
+</div>
+<div id="recovery" hidden><p class="muted">Escolha uma nova senha para sua conta.</p>
+<form id="new-password"><label>Nova senha<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button type="submit" class="primary">Salvar nova senha</button></form></div>
+<div id="session" hidden><p class="muted">Você entrou como <strong id="account-email"></strong>.</p>
+<details><summary>ID da conta</summary><code id="account-id"></code></details>
+<div class="actions"><a href="../index.html">Voltar ao portfólio</a><button type="button" id="signout">Sair da conta</button></div></div>
+<p id="message" class="notice" role="status" aria-live="polite" hidden></p>
+</section></main></body></html>
